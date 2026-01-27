@@ -29,9 +29,9 @@ class UdoParams():
     def get_udo_type(self) -> UdoType:
         return self.udo_type
 
-    def get_inputs(self) -> str | list[tuple[str, str]] | None:
+    def get_inputs(self) -> str | list[tuple[str, str]]:
         child = self.udo_node.child_by_field_name("inputs")
-        inps = None
+        inps = ""
         if child is not None:
             match self.udo_type:
                 case UdoType.OLD_STYLE:
@@ -50,12 +50,12 @@ class UdoParams():
                             inps.append((n, t))
         return inps
 
-    def get_outputs(self) -> str | None:
+    def get_outputs(self) -> str:
         child = self.udo_node.child_by_field_name("outputs")
         if child is not None:
             outs = get_content(child)
             return outs
-        return None
+        return ""
 
 
 class DocEntryType(Enum):
@@ -103,10 +103,7 @@ class ParsedEntry:
             case _:
                 return None
 
-        if child is not None:
-            return get_content(node=child)
-        else:
-            return None
+        return get_content(node=child)
 
     def get_doc_block(self) -> str | None:
         return get_content(node=self.doc_node)
@@ -128,8 +125,7 @@ class ParsedEntry:
                 if n is not None and t is not None:
                     name = get_content(n)
                     type_id = get_content(t)
-                    if name is not None and type_id is not None:
-                        members.append(StructMember(name, type_id))
+                    members.append(StructMember(name, type_id))
         return members
 
 def generate_tree(path_to_file: str) -> Tree:
@@ -138,11 +134,12 @@ def generate_tree(path_to_file: str) -> Tree:
     tree = PARSER.parse(text.encode("utf-8"))
     return tree
 
-def get_content(node: Node) -> str | None:
-    cont = node.text
-    if cont is not None:
-        return cont.decode()
-    return cont
+def get_content(node: Node | None) -> str:
+    if node is not None:
+        cont = node.text
+        if cont is not None:
+            return cont.decode()
+    return ""
 
 def find_doc_entries(tree: Tree) -> tuple[list[ParsedEntry], list[str]]:
     root = tree.root_node

@@ -1,4 +1,3 @@
-import re
 import os
 from typing import List, Set
 from .tsparse import UdoType, generate_tree, find_doc_entries, DocEntryType
@@ -62,14 +61,9 @@ class CsoundParser:
                     case DocEntryType.UDO:
                         uargs = entry.get_udo_args()
                         if uargs is not None:
-                            ins_arg = uargs.get_inputs()
-                            ins = ""
-                            if ins_arg is not None:
-                                ins = ins_arg
-                                if uargs.udo_type == UdoType.NEW_STYLE:
-                                    ins = "".join([arg[1] for arg in ins_arg])
+                            ins = uargs.get_inputs()
+                            ins = "".join([arg[1] for arg in ins]) if uargs.udo_type == UdoType.NEW_STYLE else ins
                             outs = uargs.get_outputs()
-                            outs = outs if outs is not None else ""
                             doc_entry = UDOEntry(
                                 name=name,
                                 description=desc,
