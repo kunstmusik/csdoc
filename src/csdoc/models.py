@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import List
 
 @dataclass
 class DocParam:
@@ -42,4 +42,4 @@ class InstrumentEntry(DocEntry):
 @dataclass
 class StructEntry(DocEntry):
     """Represents a typedef/struct"""
-    members: List[str] = field(default_factory=list) 
+    members: List[str] = field(default_factory=list)

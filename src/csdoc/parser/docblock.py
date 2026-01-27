@@ -1,5 +1,5 @@
 import re
-from typing import Dict, List, Tuple
+from typing import List, Tuple
 from ..models import DocParam, DocReturn
 
 def parse_docblock(content: str) -> Tuple[str, List[DocParam], List[DocReturn]]:
@@ -9,9 +9,15 @@ def parse_docblock(content: str) -> Tuple[str, List[DocParam], List[DocReturn]]:
     """
     lines = content.splitlines()
     cleaned_lines = []
-    
+
+    n_lines = len(lines)
     # Strip leading * from each line
-    for line in lines:
+    for i, line in enumerate(lines):
+        if i == 0 and line.startswith("/**"):
+            line = line.replace("/**", "")
+        if i == n_lines - 1 and line.endswith("/"):
+            line = line.replace("/", "")
+
         stripped = line.strip()
         if stripped.startswith('*'):
             # Remove the first * and maybe one space
@@ -20,7 +26,7 @@ def parse_docblock(content: str) -> Tuple[str, List[DocParam], List[DocReturn]]:
                 line = line[1:]
         else:
             # Maybe it didn't start with *, just use stripped or original?
-            # Standard JSDoc often has * aligned. 
+            # Standard JSDoc often has * aligned.
             # If we stripped it, we lose indentation for code blocks.
             # Let's try to be smart: remove optional whitespace then optional * then optional space.
             # actually usually:
@@ -34,21 +40,21 @@ def parse_docblock(content: str) -> Tuple[str, List[DocParam], List[DocReturn]]:
             else:
                 line = line.strip()
         cleaned_lines.append(line)
-        
+
     full_text = '\n'.join(cleaned_lines).strip()
-    
+
     # Now split by tags
     # We look for @param, @return at start of lines (logically)
     # But since we joined them, we can use regex or iterate lines again.
     # Iterating lines is safer for context.
-    
+
     description_lines = []
     params = []
     returns = []
-    
+
     current_tag = None # None (desc), 'param', 'return'
-    current_buffer = [] 
-    
+    current_buffer = []
+
     # Helper to flush current buffer
     def flush():
         nonlocal current_tag, current_buffer
@@ -63,7 +69,7 @@ def parse_docblock(content: str) -> Tuple[str, List[DocParam], List[DocReturn]]:
             # or @param name description
             # text starts after @param
             # We need to handle the content we've collected
-            
+
             # Regex for param:
             # ^(\{.*?\})?\s*(\S+)\s*(.*)
             # group 1: type (optional)
@@ -78,7 +84,7 @@ def parse_docblock(content: str) -> Tuple[str, List[DocParam], List[DocReturn]]:
             else:
                 # Fallback
                 params.append(DocParam(name="?", description=text))
-                
+
         elif current_tag == 'return':
             # @return {type} name description
             # or @return name description
@@ -91,7 +97,7 @@ def parse_docblock(content: str) -> Tuple[str, List[DocParam], List[DocReturn]]:
                 returns.append(DocReturn(name=name, description=desc, type_info=type_info))
             else:
                 returns.append(DocReturn(description=text))
-        
+
         current_buffer = []
 
     for line in cleaned_lines:
@@ -101,7 +107,7 @@ def parse_docblock(content: str) -> Tuple[str, List[DocParam], List[DocReturn]]:
             flush()
             tag_name = m.group(1)
             content_start = m.group(2) or ""
-            
+
             if tag_name == 'param':
                 current_tag = 'param'
                 current_buffer = [content_start]
@@ -110,17 +116,17 @@ def parse_docblock(content: str) -> Tuple[str, List[DocParam], List[DocReturn]]:
                 current_buffer = [content_start]
             else:
                 # Unknown tag, treat as part of description or ignore?
-                # JSDoc usually keeps them or hides them. 
+                # JSDoc usually keeps them or hides them.
                 # For now let's append to description if it was checking description,
-                # or just ignore. 
+                # or just ignore.
                 # Let's treat unknown tags as description for now?
                 # Or skipping. Let's skip unknown tags for now to keep clean.
-                current_tag = 'unknown' 
+                current_tag = 'unknown'
                 current_buffer = [line]
         else:
             if current_tag != 'unknown':
                 current_buffer.append(line)
-            
+
     flush()
-    
+
     return '\n'.join(description_lines).strip(), params, returns
