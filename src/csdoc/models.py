@@ -31,6 +31,7 @@ class UDOEntry(DocEntry):
     """Represents a User Defined Opcode"""
     inputs: str = ""  # The input string, e.g. "a, k"
     outputs: str = "" # The output string, e.g. "a"
+    arg_names: List[str] = field(default_factory=list) # Extracted argument names
     deprecated: bool = False
 
 @dataclass

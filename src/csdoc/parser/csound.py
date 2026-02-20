@@ -136,13 +136,24 @@ class CsoundParser:
                     # If they are just names, maybe we just list names?
                     # Let's try to extract types if present.
                     in_types = []
+                    arg_names = []
                     for arg in arg_list.split(','):
                         arg = arg.strip()
+                        if not arg:
+                            continue
+                            
+                        # Extract name and type
                         if ':' in arg:
-                            in_types.append(arg.split(':')[-1].strip())
-                        elif arg:
+                            parts = arg.split(':')
+                            name = parts[0].strip()
+                            type_ = parts[-1].strip()
+                        else:
+                            name = arg
                             # Heuristic: first character of name?
-                            in_types.append(arg[0] if arg else "")
+                            type_ = arg[0] if arg else ""
+                            
+                        arg_names.append(name)
+                        in_types.append(type_)
                     
                     out_types = []
                     for ret in ret_list.split(','):
@@ -160,6 +171,7 @@ class CsoundParser:
                     returns=returns,
                     inputs=ins,
                     outputs=outs,
+                    arg_names=arg_names if match_type != 'opcode_old' else [],
                     line_number=line_number,
                     file_path=file_path,
                     raw_docblock=block_content
