@@ -82,7 +82,7 @@ class CsoundParser:
             opcode_old_re = re.compile(r'\bopcode\b\s+([\w\d_]+)\s*,\s*(\S+)\s*,\s*(\S+)')
             # 2. New-style (Csound 7): opcode name(arg list):ret types
             # Example: opcode MyOp(k1:k, i1:i):k
-            opcode_new_re = re.compile(r'\bopcode\b\s+([\w\d_]+)\s*\((.*?)\)\s*(?::\s*([ \t\w\d_,]+))?')
+            opcode_new_re = re.compile(r'\bopcode\b\s+([\w\d_]+)\s*\((.*?)\)\s*(?::\s*([ \t\w\d_,()]+))?')
             
             # instr name
             instr_re = re.compile(r'\binstr\b\s+([\w\d_]+)')
@@ -157,7 +157,7 @@ class CsoundParser:
                     
                     out_types = []
                     for ret in ret_list.split(','):
-                        ret = ret.strip()
+                        ret = ret.strip(" \t()")
                         if ret:
                             out_types.append(ret)
                     
@@ -197,6 +197,7 @@ class CsoundParser:
                     inputs=ins,
                     outputs=outs,
                     arg_names=arg_names if match_type != 'opcode_old' else [],
+                    xout_names=xout_names,
                     line_number=line_number,
                     file_path=file_path,
                     raw_docblock=block_content

@@ -42,3 +42,64 @@ def test_parser():
 
 if __name__ == "__main__":
     test_parser()
+
+def test_melodic_parsing():
+    parser = CsoundParser()
+    fixture_path = os.path.join(os.path.dirname(__file__), 'fixtures/melodic.csd')
+    entries = parser.parse_project(fixture_path)
+    
+    assert len(entries) == 1
+    udo = entries[0]
+    assert udo.name == "melodic"
+    assert udo.outputs == "iii"
+    assert udo.xout_names == ["idur", "ipch", "iamp"]
+
+def test_edge_cases():
+    parser = CsoundParser()
+    fixture_path = os.path.join(os.path.dirname(__file__), 'fixtures/edge_cases.csd')
+    entries = parser.parse_project(fixture_path)
+    
+    assert len(entries) == 2
+    udo = entries[0]
+    assert udo.name == "TypelessOp"
+    assert udo.arg_names == ["karg", "aarg"]
+    assert udo.inputs == "ka" # Heuristic extracted first letter
+    assert udo.xout_names == ["karg"]
+    
+    udo2 = entries[1]
+    assert udo2.name == "TypedOp"
+    assert udo2.arg_names == ["karg", "aarg"]
+    assert udo2.inputs == "ka"
+    assert udo2.xout_names == ["karg"]
+
+def test_file_not_found():
+    parser = CsoundParser()
+    try:
+        parser.parse_project("non_existent_file.csd")
+        assert False, "Should raise FileNotFoundError"
+    except FileNotFoundError:
+        pass
+
+def test_unreadable_file(monkeypatch):
+    parser = CsoundParser()
+    fixture_path = os.path.join(os.path.dirname(__file__), 'fixtures/sample.csd')
+    
+    def mock_open(*args, **kwargs):
+        raise PermissionError("Unreadable file")
+        
+    monkeypatch.setattr("builtins.open", mock_open)
+    # The _parse_file handles the exception and returns safely
+    parser._parse_file(os.path.abspath(fixture_path))
+    assert len(parser.entries) == 0
+
+def test_already_visited():
+    parser = CsoundParser()
+    fixture_path = os.path.join(os.path.dirname(__file__), 'fixtures/sample.csd')
+    # Pre-populate visited
+    parser.visited_files.add(os.path.abspath(fixture_path))
+    entries = parser.parse_project(fixture_path)
+    # The project root parser shouldn't stop at parse_project root file.
+    # Actually `parse_project` clears visited_files. 
+    # Let's call _parse_file directly
+    parser._parse_file(os.path.abspath(fixture_path))
+    assert len(parser.entries) == 4
