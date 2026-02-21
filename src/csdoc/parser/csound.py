@@ -4,6 +4,9 @@ from typing import List, Set, Optional
 from .docblock import parse_docblock
 from ..models import DocEntry, UDOEntry, InstrumentEntry, StructEntry, DocParam, DocReturn
 
+class ValidationError(Exception):
+    pass
+
 class CsoundParser:
     def __init__(self):
         self.entries: List[DocEntry] = []
@@ -124,6 +127,7 @@ class CsoundParser:
                     name = match_obj.group(1)
                     outs = match_obj.group(2)
                     ins = match_obj.group(3)
+                    out_types = list(outs) if outs and outs != "0" else []
                 else: # opcode_new
                     name = match_obj.group(1)
                     arg_list = match_obj.group(2)
@@ -164,9 +168,7 @@ class CsoundParser:
                     ins = "".join(in_types)
                     outs = "".join(out_types)
                     
-                # Scan for xout and xin in the opcode body
-                xout_names = []
-                # old style opcodes usually rely on xin
+                # We still scan the body for xin to get argument names for old-style opcodes
                 # Let's search from the match position until 'endop'
                 body_text = search_text[matches_found[0][0]:]
                 endop_match = re.search(r'\bendop\b', body_text)
@@ -174,13 +176,7 @@ class CsoundParser:
                     body_text = body_text[:endop_match.end()]
                     for b_line in body_text.split('\n'):
                         b_line = b_line.strip()
-                        if 'xout' in b_line and not b_line.startswith(';'):
-                            # Extremely simple parsing: xout arg1, arg2
-                            parts = b_line.split('xout')
-                            if len(parts) > 1:
-                                xouts = parts[1].split(',')
-                                xout_names = [x.strip() for x in xouts if x.strip()]
-                        elif 'xin' in b_line and not b_line.startswith(';') and match_type == 'opcode_old':
+                        if 'xin' in b_line and not b_line.startswith(';') and match_type == 'opcode_old':
                             # Extract what comes before xin usually, wait. 
                             # The old script did: `udo['xin'] = line[:-3]` which implies it assigned the LHS of xin.
                             # Usually old style is: `a1, a2 xin` 
@@ -189,6 +185,20 @@ class CsoundParser:
                                 xins = parts[0].split(',')
                                 arg_names = [x.strip() for x in xins if x.strip()]
                                 
+                final_arg_names = arg_names if match_type != 'opcode_old' else []
+                if match_type == 'opcode_old' and arg_names:
+                    final_arg_names = arg_names
+                    
+                # Validation logic
+                # Only strictly validate if params/returns are actually documented
+                # If they provided some @params but not all, it's an error. 
+                # If they provided 0 @params, maybe it's fine.
+                if len(params) > 0 and len(params) != len(final_arg_names):
+                    raise ValidationError(f"[{file_path}:{line_number}] Mismatch in parameter count for '{name}': docblock has {len(params)} @param tags, but opcode has {len(final_arg_names)} arguments.")
+                
+                if len(returns) > 0 and len(returns) != len(out_types):
+                     raise ValidationError(f"[{file_path}:{line_number}] Mismatch in return count for '{name}': docblock has {len(returns)} @return tags, but opcode signature specifies {len(out_types)} returning values.")
+
                 entry = UDOEntry(
                     name=name,
                     description=desc,
@@ -196,8 +206,7 @@ class CsoundParser:
                     returns=returns,
                     inputs=ins,
                     outputs=outs,
-                    arg_names=arg_names if match_type != 'opcode_old' else [],
-                    xout_names=xout_names,
+                    arg_names=final_arg_names,
                     line_number=line_number,
                     file_path=file_path,
                     raw_docblock=block_content

@@ -52,7 +52,6 @@ def test_melodic_parsing():
     udo = entries[0]
     assert udo.name == "melodic"
     assert udo.outputs == "iii"
-    assert udo.xout_names == ["idur", "ipch", "iamp"]
 
 def test_edge_cases():
     parser = CsoundParser()
@@ -64,13 +63,11 @@ def test_edge_cases():
     assert udo.name == "TypelessOp"
     assert udo.arg_names == ["karg", "aarg"]
     assert udo.inputs == "ka" # Heuristic extracted first letter
-    assert udo.xout_names == ["karg"]
     
     udo2 = entries[1]
     assert udo2.name == "TypedOp"
     assert udo2.arg_names == ["karg", "aarg"]
     assert udo2.inputs == "ka"
-    assert udo2.xout_names == ["karg"]
 
 def test_file_not_found():
     parser = CsoundParser()
@@ -102,4 +99,16 @@ def test_already_visited():
     # Actually `parse_project` clears visited_files. 
     # Let's call _parse_file directly
     parser._parse_file(os.path.abspath(fixture_path))
+    parser._parse_file(os.path.abspath(fixture_path))
     assert len(parser.entries) == 4
+
+from csdoc.parser.csound import ValidationError
+
+def test_validation_errors():
+    parser = CsoundParser()
+    fixture_path = os.path.join(os.path.dirname(__file__), 'fixtures/validation.csd')
+    import pytest
+    with pytest.raises(ValidationError) as excinfo:
+        parser.parse_project(fixture_path)
+    # The first error should be caught and raised
+    assert "Mismatch in parameter count" in str(excinfo.value) or "Mismatch in return count" in str(excinfo.value)
