@@ -32,6 +32,7 @@ class UDOEntry(DocEntry):
     inputs: str = ""  # The input string, e.g. "a, k"
     outputs: str = "" # The output string, e.g. "a"
     arg_names: List[str] = field(default_factory=list) # Extracted argument names
+    xout_names: List[str] = field(default_factory=list) # Extracted xout names
     deprecated: bool = False
 
 @dataclass
